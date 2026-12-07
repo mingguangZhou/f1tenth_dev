@@ -56,6 +56,17 @@ and comparison commands.
 
 ### 2.1 Reproduction
 
+The [slow IFAC baseline](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-slow-ifac-pf-baseline)
+uses one asset/speed selection for the recorded five-lap and persistent RViz
+modes. In lap mode, the observer projects simulator truth onto the selected
+directed, closed raceline and unwraps signed progress across its seam. The
+first evaluation pose defines the start station. Each additional full route
+length counts once, with reverse progress subtracted. Missing, discontinuous,
+off-reference or collision evidence fails the lap run. The existing report
+includes lap times, with the event details preserved in the smoke result and
+recording metadata. The persistent mode supervises the same startup and uses
+manual Ctrl-C shutdown. It creates no evaluation bag or scorecard.
+
 Choose [A1 interactive simulation](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#13-a1--interactive-tempo-simulation-in-three-terminals)
 for three persistent terminals, human initialization/readiness and manual stopping;
 there is no automatic evaluation recorder. A1's optional raw bag lacks the complete

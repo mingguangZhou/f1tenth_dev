@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded PF/PnC startup and motion acceptance check; run in a sourced ROS workspace."""
+"""Start and supervise the PF/PnC simulation in a sourced ROS workspace."""
 import argparse
 import csv
 import hashlib
@@ -174,6 +174,62 @@ def summarize_observer_timing(samples, duration_sec):
             'source_age_samples': len(ages)}
 
 
+class LapObserver:
+    """Measure signed closed-route progress from simulator truth in map coordinates."""
+
+    def __init__(self, csv_path, direction):
+        import numpy as np
+
+        with Path(csv_path).open(newline='') as stream:
+            points = np.array([(float(row['x']), float(row['y']))
+                               for row in csv.DictReader(stream)])
+        if direction == 'reverse':
+            points = points[::-1]
+        vectors = np.diff(np.vstack((points, points[0])), axis=0)
+        lengths = np.linalg.norm(vectors, axis=1)
+        keep = lengths > 1e-6
+        self.points, self.vectors, self.lengths = points[keep], vectors[keep], lengths[keep]
+        self.stations = np.r_[0., np.cumsum(self.lengths)]
+        self.length = float(self.stations[-1])
+        if len(self.lengths) < 3 or self.length < 2:
+            raise ValueError('Lap observation requires a nondegenerate closed route')
+        self.last = None
+        self.progress = 0.
+        self.start_stamp = None
+        self.events = []
+
+    def update(self, xy, stamp):
+        import numpy as np
+
+        if not all(math.isfinite(value) for value in (*xy, stamp)):
+            raise RuntimeError('Nonfinite simulator lap evidence')
+        offsets = xy - self.points
+        fractions = np.clip(np.sum(offsets * self.vectors, axis=1) / self.lengths**2, 0, 1)
+        distances = np.linalg.norm(offsets - fractions[:, None] * self.vectors, axis=1)
+        index = int(np.argmin(distances))
+        if distances[index] > 1.:
+            raise RuntimeError('Simulator pose more than 1 m from lap reference')
+        station = float((self.stations[index] + fractions[index] * self.lengths[index]) % self.length)
+        if self.last is None:
+            self.start_stamp = stamp
+        else:
+            previous, previous_xy, previous_stamp = self.last
+            dt = stamp - previous_stamp
+            if dt == 0 and xy == previous_xy:
+                return
+            delta = (station - previous + .5 * self.length) % self.length - .5 * self.length
+            if not 0 < dt <= .5 or max(abs(delta), math.dist(xy, previous_xy)) > .1 + 5 * dt:
+                raise RuntimeError('Discontinuous simulator lap evidence')
+            self.progress += delta
+            if self.progress >= (len(self.events) + 1) * self.length:
+                event = {'lap': len(self.events) + 1, 'source_elapsed_sec': stamp - self.start_stamp,
+                         'net_progress_m': self.progress, 'truth_xy_m': list(xy)}
+                self.events.append(event)
+                print('LAP {lap}: {source_elapsed_sec:.2f} s, {net_progress_m:.2f} m net progress'.format(
+                    **event), flush=True)
+        self.last = station, xy, stamp
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scenario-id', required=True)
@@ -188,6 +244,9 @@ def main():
     parser.add_argument('--localize-config', required=True)
     parser.add_argument('--speed-profile', help='Optional explicit shared command range and final safety cap YAML')
     parser.add_argument('--run-duration-sec', type=float, default=15)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--laps', type=int, help='End at this many full laps; run duration is a timeout')
+    modes.add_argument('--interactive', action='store_true', help='Persistent RViz session, stopped with Ctrl-C')
     parser.add_argument('--with-rviz', action='store_true',
                         help='Start interactive RViz; automated runs are headless by default')
     parser.add_argument('--startup-timeout-sec', type=float, default=60)
@@ -196,12 +255,19 @@ def main():
     parser.add_argument('--y-offset-m', type=float, default=0)
     parser.add_argument('--yaw-offset-rad', type=float, default=0)
     parser.add_argument('--ros-domain-id', type=int, default=94)
-    parser.add_argument('--result-json', required=True)
+    parser.add_argument('--result-json')
     parser.add_argument('--record-dir', help='New directory for an optional preserved rosbag run')
     parser.add_argument('--source-revision', default='')
     parser.add_argument('--pf-revision', default='')
     parser.add_argument('--source-state', choices=('clean', 'dirty', 'unknown'), default='unknown')
     args = parser.parse_args()
+    if args.interactive and args.record_dir:
+        parser.error('--interactive does not record')
+    if not args.interactive and not args.result_json:
+        parser.error('--result-json is required for bounded runs')
+    if args.laps is not None and args.laps < 1:
+        parser.error('--laps must be positive')
+    args.with_rviz = args.with_rviz or args.interactive
     try:
         args.raceline_csv, args.raceline_direction, selection = resolve_raceline_input(
             args.selected_raceline, args.raceline_csv, args.raceline_direction,
@@ -228,6 +294,7 @@ def main():
     track = validate_track_inputs(
         args.scenario_id, args.sim_config, args.pf_map_yaml, args.raceline_csv,
         args.raceline_direction, args.localize_config)
+    laps = LapObserver(args.raceline_csv, args.raceline_direction) if args.laps else None
     config = track['sim_parameters']
     pose = initial_pose(config, (args.x_offset_m, args.y_offset_m, args.yaw_offset_rad))
     overlay = str(Path(get_package_share_directory('oudtra_driver_bringup')) /
@@ -305,6 +372,8 @@ def main():
             source_ns = stamp.sec * 1000000000 + stamp.nanosec
             age_ms = (time.time_ns() - source_ns) / 1000000 if source_ns > 0 else None
             timing_samples.setdefault(topic, []).append((time.monotonic_ns(), age_ms))
+        if evaluation_running and laps and topic == '/simulator/agent_status':
+            observe_lap(message)
         if (recording and topic == '/ego_racecar/odom' and moving() and
                 not any(p['state'] == 'MOTION_OBSERVED' for p in recording.metadata['phases'])):
             recording.mark('MOTION_OBSERVED', node)
@@ -389,6 +458,13 @@ def main():
         if not all(math.isfinite(v) for v in xy):
             raise RuntimeError('Nonfinite simulator state')
         return xy
+
+    def observe_lap(message):
+        status = next(s for s in message.status if s.name == 'simulator/ego')
+        if status.message == 'COLLISION':
+            raise RuntimeError('Simulator collision during lap evaluation')
+        stamp = message.header.stamp
+        laps.update(truth_xy(), stamp.sec + stamp.nanosec * 1e-9)
 
     def moving():
         return (fresh('/drive') and abs(last['/drive'].drive.speed) > .05 and
@@ -482,15 +558,25 @@ def main():
              args.motion_timeout_sec)
         mark('RUNNING')
         start = time.monotonic()
-        evaluation_running = True
+        if laps:
+            observe_lap(last['/simulator/agent_status'])
+        evaluation_running = not args.interactive
+        if args.interactive:
+            print('Interactive simulation running. Press Ctrl-C to stop. Logs: ' + str(logdir), flush=True)
         running_counts = counts.copy()
         last_motion = start
         progress_time, progress_xy = start, truth_xy()
-        while time.monotonic() - start < args.run_duration_sec:
+        while args.interactive or time.monotonic() - start < args.run_duration_sec:
+            if laps and len(laps.events) >= args.laps:
+                break
             rclpy.spin_once(node, timeout_sec=.02)
             check_processes()
             if not fresh('/pf/pose/odom') or not fresh('/scan'):
                 raise RuntimeError('Required message flow lost')
+            if args.interactive:
+                continue
+            if laps and not fresh('/simulator/agent_status', .5):
+                raise RuntimeError('Simulator truth lost during lap evaluation')
             if moving():
                 last_motion = time.monotonic()
             if time.monotonic() - last_motion > 2:
@@ -500,6 +586,8 @@ def main():
                 if math.dist(progress_xy, current_xy) < .05:
                     raise RuntimeError('No physical progress over two seconds')
                 progress_time, progress_xy = time.monotonic(), current_xy
+        if laps and len(laps.events) < args.laps:
+            raise RuntimeError('Lap timeout: completed {}/{}'.format(len(laps.events), args.laps))
         result['motion_duration_sec'] = time.monotonic() - start
         evaluation_running = False
         if recording:
@@ -515,9 +603,19 @@ def main():
                                       for topic, count in counts.items()}
         result['displacement_m'] = math.dist(start_xy, truth_xy())
         result['result'] = 'PASS'
-    except (Exception, KeyboardInterrupt) as error:
+    except KeyboardInterrupt:
+        result['result'] = 'PASS' if args.interactive and 'RUNNING' in result['states'] else 'FAIL'
+        result['reason'] = 'Stopped by operator'
+    except Exception as error:
         result['reason'] = str(error) or 'Interrupted'
     finally:
+        evaluation_running = False
+        if laps:
+            result['lap_verification'] = {
+                'requested_laps': args.laps, 'completed_laps': len(laps.events),
+                'reference_length_m': laps.length, 'events': laps.events,
+                'method': 'Signed continuous simulator-truth progress on selected closed raceline',
+            }
         # A recording I/O failure must never bypass vehicle/process shutdown.
         try:
             if (recording and not evaluation_end_marked and
@@ -580,7 +678,8 @@ def main():
                 result['recording_error'] = str(error)
         node.destroy_node()
         rclpy.shutdown()
-        Path(args.result_json).write_text(json.dumps(result, indent=2) + '\n')
+        if args.result_json:
+            Path(args.result_json).write_text(json.dumps(result, indent=2) + '\n')
         if overlay_workspace:
             overlay_workspace.cleanup()
         print(json.dumps(result, indent=2), flush=True)

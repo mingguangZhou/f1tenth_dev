@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run from the sourced Foxy simulation workspace. With no arguments, open RViz.
+set -euo pipefail
+
+src="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if (( $# == 0 )); then
+  set -- --interactive
+fi
+
+exec ros2 run oudtra_driver_bringup run_localization_smoke.py \
+  --scenario-id ifac_roboracer \
+  --sim-config "$src/f1tenth_gym_ros/config/sim_ifac_roboracer.yaml" \
+  --pf-map-yaml "$src/f1tenth_gym_ros/maps/ifac_roboracer.yaml" \
+  --raceline-csv "$src/centerline_tools/output_backup/ifac_roboracer/raceline_points_optimized.csv" \
+  --raceline-direction csv \
+  --localize-config "$src/particle_filter/config/localize_sim.yaml" \
+  --speed-profile "$src/oudtra_driver_bringup/config/comparison_speed_limits.yaml" \
+  --ros-domain-id 106 "$@"

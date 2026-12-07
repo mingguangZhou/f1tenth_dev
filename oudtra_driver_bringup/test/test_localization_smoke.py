@@ -181,3 +181,49 @@ def test_manual_overlay_and_runner_share_exact_effective_settings(tmp_path):
     with pytest.raises(ValueError, match='already exists'):
         write_overlay(base, speed, output)
     assert output.read_bytes() == original
+
+
+@pytest.mark.parametrize('direction', ['csv', 'reverse'])
+def test_lap_observer_requires_five_full_signed_traversals(tmp_path, direction):
+    route = [(0, 0), (2, 0), (2, 2), (0, 2)]
+    csv_path = tmp_path / 'loop.csv'
+    csv_path.write_text('x,y\n' + ''.join(f'{x},{y}\n' for x, y in route + route[:1]))
+    observer = SMOKE.LapObserver(csv_path, direction)
+    if direction == 'reverse':
+        route = route[::-1]
+    # Start off the CSV seam, then back up across it. Neither a seam crossing
+    # nor recovering the backward distance counts as a complete lap.
+    route = route[1:] + route[:1]
+    xy = route[0]
+    observer.update(xy, 10.)
+    observer.update(tuple(a + (b - a) * .125 for a, b in zip(xy, route[-1])), 10.1)
+    observer.update(xy, 10.2)
+    assert not observer.events
+    assert observer.progress == pytest.approx(0.)
+    step = 0
+    for lap in range(5):
+        for start, end in zip(route, route[1:] + route[:1]):
+            for sample in range(1, 9):
+                step += 1
+                xy = tuple(a + (b - a) * sample / 8 for a, b in zip(start, end))
+                observer.update(xy, 10.2 + .1 * step)
+                if step % 32:
+                    assert len(observer.events) == lap
+        assert len(observer.events) == lap + 1
+        assert observer.events[-1]['net_progress_m'] == pytest.approx(8 * (lap + 1))
+
+
+@pytest.mark.parametrize(('xy', 'stamp', 'reason'), [
+    ((2, 0), 10.01, 'Discontinuous'),
+    ((0, 0), 10.6, 'Discontinuous'),
+    ((0, 0), 9.9, 'Discontinuous'),
+    ((10, 10), 10.1, 'more than 1 m'),
+])
+def test_lap_observer_rejects_unverified_progress(tmp_path, xy, stamp, reason):
+    csv_path = tmp_path / 'loop.csv'
+    csv_path.write_text('x,y\n0,0\n2,0\n2,2\n0,2\n')
+    observer = SMOKE.LapObserver(csv_path, 'csv')
+    observer.update((0, 0), 10.)
+    with pytest.raises(RuntimeError, match=reason):
+        observer.update(xy, stamp)
+    assert not observer.events

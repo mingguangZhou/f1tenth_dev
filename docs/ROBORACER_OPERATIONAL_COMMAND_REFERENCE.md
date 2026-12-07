@@ -20,7 +20,7 @@ controlled integration experiment; production validity and normal safety remain 
 
 **Other workflows:** [container access](#2-open-the-canonical-container) ·
 [perfect-localization reference](#3-perfect-localization-simulator-and-full-stack) ·
-[manual IFAC PF/PnC](#4-pf-localization-simulator-and-manual-full-stack) ·
+[slow IFAC baseline: recorded and RViz](#4-slow-ifac-pf-baseline) ·
 [regression checks](#6-essential-regression-checks) ·
 [IFAC smoke](#7-closed-loop-localization-smoke-check) ·
 [IFAC recorded baseline](#8-record-and-analyze-an-evaluation-run) ·
@@ -40,7 +40,9 @@ commands. [Environment](DEVELOPMENT_ENVIRONMENT.md) owns host/container facts,
   - [Current operator workflow](#current-operator-workflow)
 - [2. Open the canonical container](#2-open-the-canonical-container)
 - [3. Perfect-localization simulator and full stack](#3-perfect-localization-simulator-and-full-stack)
-- [4. PF localization simulator and manual full stack](#4-pf-localization-simulator-and-manual-full-stack)
+- [4. Slow IFAC PF baseline](#4-slow-ifac-pf-baseline)
+  - [Persistent RViz baseline](#persistent-rviz-baseline)
+  - [Recorded five-lap baseline](#recorded-five-lap-baseline)
 - [5. Onboard stack and passive measurement](#5-onboard-stack-and-passive-measurement)
   - [B1. Terminal 1 — established vehicle bringup](#b1-terminal-1--established-vehicle-bringup)
   - [B2. Terminal 2 — explicitly selected Tempo PF and RViz](#b2-terminal-2--explicitly-selected-tempo-pf-and-rviz)
@@ -127,75 +129,77 @@ ros2 launch oudtra_driver_bringup full_stack_sim_launch.py
 This is the perfect-localization reference workflow. It uses the normal simulator
 profile and is not a PF localization evaluation.
 
-## 4. PF localization simulator and manual full stack
+<a id="4-pf-localization-simulator-and-manual-full-stack"></a>
 
-Use the corrected Step 3.1 evaluation profile. The normal three-terminal sequence
-without these overlays may leave the car stationary: PF TF is asynchronous, the
-simulator publishes wall time, and lower safety needs map-frame PF odometry.
-Open three sourced container terminals and start the simulator first.
+## 4. Slow IFAC PF baseline
 
-Terminal 1 — simulator:
+### Persistent RViz baseline
 
-```bash
-source /opt/ros/foxy/setup.bash
-cd /sim_ws
-colcon build --packages-select f1tenth_gym_ros
-source install/local_setup.bash
-ros2 launch f1tenth_gym_ros gym_bridge_slam_launch.py \
-  config_file:=/sim_ws/src/f1tenth_gym_ros/config/sim_ifac_roboracer.yaml
-```
-
-Terminal 2 — PF localization with the evaluation overlay:
+Paste this entire block into one terminal **inside the running
+`f1tenth_gym_ros_rocker` container**. The last line starts the simulator, PF,
+planning and control, and opens RViz.
 
 ```bash
-source /opt/ros/foxy/setup.bash
-cd /sim_ws
-colcon build --packages-select particle_filter
-source install/local_setup.bash
-ros2 launch particle_filter localize_sim_launch.py \
-  localize_config:=/sim_ws/src/particle_filter/config/localize_sim.yaml \
-  map_yaml:=/sim_ws/src/f1tenth_gym_ros/maps/ifac_roboracer.yaml \
-  parameter_overlay:=/sim_ws/src/oudtra_driver_bringup/config/localization_eval_sim.yaml
+cd /sim_ws &&
+source /opt/ros/foxy/setup.bash &&
+colcon build --packages-select f1tenth_gym_ros particle_filter centerline_tools \
+  path_following_v2 reactive_control_v2 drive_arbitration_v2 oudtra_driver_bringup &&
+source install/local_setup.bash &&
+bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh --interactive
 ```
 
-After PF is running, send one initial pose in RViz with `2D Pose Estimate`, or
-publish the configured IFAC start pose once on `/initialpose`. The pose must be
-in `map`; wait for fresh PF health and map-to-laser TF before starting PnC. For
-the configured IFAC start pose, the one-shot command is:
+Wait for `Interactive simulation running`, then watch the car in RViz. Press
+**Ctrl-C once in the same terminal** to stop the stack. The session runs
+without recording.
+
+Both modes use the same IFAC map, optimized raceline and **0.5–2.0 m/s** profile.
+The [launcher](../oudtra_driver_bringup/scripts/run_ifac_baseline.sh) lists the
+paths and ROS domain (106). Stop any other simulation in that domain first.
+If RViz cannot connect to the display, check the `DISPLAY` and `XAUTHORITY`
+settings in the running Rocker container and inspect `sim.log` in the log
+directory printed by the runner. A display failure can leave the simulator
+running. Use Ctrl-C to stop it.
+
+### Recorded five-lap baseline
+
+In the same sourced container, after stopping the RViz run:
 
 ```bash
-ros2 topic pub --once /initialpose geometry_msgs/msg/PoseWithCovarianceStamped \
-  "{header: {frame_id: map}, pose: {pose: {position: {x: -10.0514058817227, y: 5.35332819747966, z: 0.0}, orientation: {z: -0.9637981767743538, w: 0.26663284577566865}}}}"
+RUNS=/sim_ws/src/oudtra_driver_bringup/runs
+RUN_DIR="$RUNS/ifac_slow_five_laps_$(date -u +%Y%m%dT%H%M%SZ)"
+echo "Run directory: $RUN_DIR"
+if bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh \
+     --laps 5 --run-duration-sec 360 --record-dir "$RUN_DIR" \
+     --result-json "$RUN_DIR/result.json" \
+     --source-revision "${ROBORACER_MAIN_REV:-}" --pf-revision "${ROBORACER_PF_REV:-}" \
+     --source-state "${ROBORACER_SOURCE_STATE:-unknown}" &&
+   ros2 run oudtra_driver_bringup analyze_localization_run.py "$RUN_DIR"; then
+  INDEX_TMP="$RUNS/IFAC_SLOW_BASELINE.md.$$"
+  printf '# Latest completed slow IFAC baseline\n\n[Open the run report](%s/report.md) · [Lap verification and shutdown](%s/smoke_result.json)\n' \
+    "${RUN_DIR##*/}" "${RUN_DIR##*/}" > "$INDEX_TMP"
+  mv "$INDEX_TMP" "$RUNS/IFAC_SLOW_BASELINE.md"
+fi
 ```
 
-Do not continuously publish simulator GT. The one-shot initial pose is only for
-PF initialization; the evaluation overlay keeps the PF and PnC data flow
-separate from `/simulator/agent_status`.
+The runner captures the selected configuration and asset hashes. Set
+`ROBORACER_MAIN_REV`, `ROBORACER_PF_REV` and `ROBORACER_SOURCE_STATE` before
+recording if source provenance is required. Leave them unset when unknown.
 
-Terminal 3 — full stack with the evaluation profile:
+The observer starts at the evaluation-start station and counts each complete
+reference length of signed forward progress. Backtracking subtracts progress.
+The observer rejects large projection jumps, gaps in truth, poses more than
+1 m from the reference, and reported collisions. Loss of motion or arrival of
+the 360 s evaluation deadline before lap five fails the run. Each validated
+lap prints to the terminal. Ctrl-C aborts and finalizes the partial recording.
 
-```bash
-source /opt/ros/foxy/setup.bash
-cd /sim_ws
-colcon build --packages-select centerline_tools path_following_v2 reactive_control_v2 drive_arbitration_v2 oudtra_driver_bringup
-source install/local_setup.bash
-EVAL_SIM=/sim_ws/src/oudtra_driver_bringup/config/localization_eval_sim.yaml
-RACELINE=/sim_ws/src/centerline_tools/output_backup/ifac_roboracer/raceline_points_optimized.csv
-ros2 launch oudtra_driver_bringup full_stack_sim_launch.py \
-  use_sim_time:=false \
-  raceline_csv_path:=$RACELINE \
-  raceline_direction:=csv \
-  path_platform_config:=$EVAL_SIM \
-  reactive_platform_config:=$EVAL_SIM \
-  arbitration_platform_config:=$EVAL_SIM \
-  integration_platform_config:=$EVAL_SIM
-```
-
-This overlay keeps the bounded transform wait, routes lower safety to
-`/pf/pose/odom`, requires PF health in arbitration, and disables the simulator-GT
-reverse gate. Confirm motion from `/drive` and `/ego_racecar/odom`; stop PnC
-first, then PF and simulator. The dedicated runner below remains the preferred
-repeatable path because it performs readiness and cleanup automatically.
+On the host, open **`oudtra_driver_bringup/runs/IFAC_SLOW_BASELINE.md`** from the
+file tree. Its links lead to the latest successful report and lap evidence. Each
+dated run keeps `report.md`, `metrics.json`, `plots/`, `rosbag/`,
+`smoke_result.json`, `metadata.yaml`, `config/` and `logs/`. For a failed run,
+open its printed directory and inspect `smoke_result.json` and `logs/`. If
+the bag has a complete evaluation interval, run the same analyzer command to
+inspect the partial run. The latest-success index updates only after the
+runner and analyzer pass.
 
 ## 5. Onboard stack and passive measurement
 

@@ -1098,6 +1098,22 @@ def write_outputs(root, metrics, metadata, selected, aligned, valid, track, refe
         position_p95,
         'AVAILABLE' if all(metrics['vehicle']['smoothness'][n]['status'] == 'AVAILABLE' for n in ('speed_command_oscillation', 'steering_command_oscillation', 'forward_speed_oscillation', 'yaw_rate_oscillation'))
         else 'partially available')
+    laps = metadata.get('smoke_result', {}).get('lap_verification')
+    if laps:
+        report += ('**Lap verification:** {}/{} complete laps over a {:.2f} m reference. '
+                   'Simulator truth is used only by the observer and offline analysis.\n\n').format(
+                       laps['completed_laps'], laps['requested_laps'], laps['reference_length_m'])
+        if laps['events']:
+            report += '| Lap | Lap duration [s] | Cumulative simulator message time [s] |\n'
+            report += '| ---: | ---: | ---: |\n'
+            previous = 0.
+            for event in laps['events']:
+                elapsed = event['source_elapsed_sec']
+                report += '| {} | {:.2f} | {:.2f} |\n'.format(event['lap'], elapsed - previous, elapsed)
+                previous = elapsed
+            report += '\n'
+        if metadata['smoke_result'].get('reason'):
+            report += 'Motion check ended with: {}.\n\n'.format(metadata['smoke_result']['reason'])
     report += ('The numbers describe this bounded run only. They do not by themselves prove controller quality, '
                'long-run robustness, onboard equivalence, or causal performance improvement.\n\n')
     health_metric = metrics['localization']['availability']['health_time_distribution']

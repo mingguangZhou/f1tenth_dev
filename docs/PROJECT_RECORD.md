@@ -26,6 +26,7 @@ not authorization to choose the next project objective.
   - [2026-11-13 — three-session repeat and direction-aware reports](#2026-11-13--three-session-repeat-and-direction-aware-reports)
   - [2026-11-15 — offline control-transition review and readable reports](#2026-11-15--offline-control-transition-review-and-readable-reports)
   - [2026-11-20 — AI-assisted workflow and low-speed localization integration milestone](#2026-11-20--ai-assisted-workflow-and-low-speed-localization-integration-milestone)
+  - [2026-11-23 — recorded slow IFAC five-lap baseline](#2026-11-23--recorded-slow-ifac-five-lap-baseline)
 - [3. Engineering decisions and implementation rationale](#3-engineering-decisions-and-implementation-rationale)
 - [4. Open issues and validation gaps](#4-open-issues-and-validation-gaps)
 
@@ -458,6 +459,21 @@ bringup suite passes **167 tests** (35.06 s, `python3 -m pytest -q test`). Local
 link/anchor and whitespace checks pass. No new simulation or physical run was
 performed for publication; earlier runtime evidence retains its dates and limits.
 Local detailed reports and datasets remain ignored.
+
+### 2026-11-23 — recorded slow IFAC five-lap baseline
+
+**Simulation/runtime validated:** the existing PF/PnC runner completed five
+full signed reference traversals on IFAC at the 0.5–2.0 m/s command profile, using
+the optimized CSV and configured first-point start. The run began on November 22
+UTC. The five laps took 185.34 s of simulator message time. The full bag, offline
+scorecard and stationary cleanup passed. The offline scorecard observed no
+collision or emergency stop and reported 0.036 m P95 PF position error. PF and
+PnC received no simulator agent-status truth. The persistent RViz mode also
+reached motion and shut down with Ctrl-C. RViz reported scan message-filter
+drops. This establishes a bounded slow IFAC baseline in simulation.
+
+See the [baseline commands and local report index](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-slow-ifac-pf-baseline).
+The standardized onboard acquisition and comparison requirement remains open.
 
 ## 3. Engineering decisions and implementation rationale
 

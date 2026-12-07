@@ -31,6 +31,11 @@ differences and physical interpretation. Processing PASS is not performance PASS
 explain whether unavailable/suppressed results reflect a failed check or an honest
 evidence limit. Reorder/combine the optional sections below as useful.>
 
+<If a run scorecard or supporting report has more detail, add a direct link
+here or beside the corresponding finding. Use the exact run's report and plot
+section when available. For runs without plots, link to the available result
+or log and state why. Verify the links and anchors.>
+
 <!-- table-of-contents:start -->
 **Table of contents**
 

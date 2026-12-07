@@ -163,6 +163,14 @@ proposed plans to reflect final status; do not leave implemented work ambiguous.
 
 ### Technical report standard
 
+When a temporary report refers to a run scorecard or another report with more
+detail, give readers a direct link near the summary or the finding it supports.
+Label each link with the run or check it belongs to. For reports with plots,
+link to both the exact report and its plot section. A directory or latest-run
+index can supplement those links. For a run that ended before plots were
+available, link to the relevant failure summary or log and state the limitation.
+Check the links and anchors before handoff.
+
 Write experiment, validation, debugging, performance, integration, and subsystem
 reports in three reading layers. Combine or omit sections when that reads better.
 
