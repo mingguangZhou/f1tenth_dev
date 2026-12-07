@@ -20,7 +20,7 @@ controlled integration experiment; production validity and normal safety remain 
 
 **Other workflows:** [container access](#2-open-the-canonical-container) ·
 [perfect-localization reference](#3-perfect-localization-simulator-and-full-stack) ·
-[slow IFAC baseline: recorded and RViz](#4-slow-ifac-pf-baseline) ·
+[IFAC speed benchmarks: recorded and RViz](#4-ifac-pf-speed-benchmarks) ·
 [regression checks](#6-essential-regression-checks) ·
 [IFAC smoke](#7-closed-loop-localization-smoke-check) ·
 [IFAC recorded baseline](#8-record-and-analyze-an-evaluation-run) ·
@@ -40,7 +40,7 @@ commands. [Environment](DEVELOPMENT_ENVIRONMENT.md) owns host/container facts,
   - [Current operator workflow](#current-operator-workflow)
 - [2. Open the canonical container](#2-open-the-canonical-container)
 - [3. Perfect-localization simulator and full stack](#3-perfect-localization-simulator-and-full-stack)
-- [4. Slow IFAC PF baseline](#4-slow-ifac-pf-baseline)
+- [4. IFAC PF speed benchmarks](#4-ifac-pf-speed-benchmarks)
   - [Persistent RViz baseline](#persistent-rviz-baseline)
   - [Recorded five-lap baseline](#recorded-five-lap-baseline)
 - [5. Onboard stack and passive measurement](#5-onboard-stack-and-passive-measurement)
@@ -131,7 +131,14 @@ profile and is not a PF localization evaluation.
 
 <a id="4-pf-localization-simulator-and-manual-full-stack"></a>
 
-## 4. Slow IFAC PF baseline
+<a id="4-slow-ifac-pf-baseline"></a>
+
+## 4. IFAC PF speed benchmarks
+
+The profiles use the same clean IFAC map, optimized raceline and PF/PnC
+configuration. Choose `slow` (0.5–2.0 m/s), `moderate` (0.5–3.0 m/s), or
+`high` (0.5–4.5 m/s). These are command limits. Actual speed also depends
+on curvature, control and safety.
 
 ### Persistent RViz baseline
 
@@ -145,14 +152,14 @@ source /opt/ros/foxy/setup.bash &&
 colcon build --packages-select f1tenth_gym_ros particle_filter centerline_tools \
   path_following_v2 reactive_control_v2 drive_arbitration_v2 oudtra_driver_bringup &&
 source install/local_setup.bash &&
-bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh --interactive
+bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh moderate --interactive
 ```
 
+Change `moderate` on the last line to `high` or `slow`.
 Wait for `Interactive simulation running`, then watch the car in RViz. Press
 **Ctrl-C once in the same terminal** to stop the stack. The session runs
 without recording.
 
-Both modes use the same IFAC map, optimized raceline and **0.5–2.0 m/s** profile.
 The [launcher](../oudtra_driver_bringup/scripts/run_ifac_baseline.sh) lists the
 paths and ROS domain (106). Stop any other simulation in that domain first.
 If RViz cannot connect to the display, check the `DISPLAY` and `XAUTHORITY`
@@ -162,23 +169,23 @@ running. Use Ctrl-C to stop it.
 
 ### Recorded five-lap baseline
 
-In the same sourced container, after stopping the RViz run:
+Paste into a terminal inside the container after the targeted build above.
+Stop any existing IFAC session first. This block does not start RViz.
 
 ```bash
+cd /sim_ws
+source /opt/ros/foxy/setup.bash
+source install/local_setup.bash
+PROFILE=moderate  # use high or slow for the other profiles
 RUNS=/sim_ws/src/oudtra_driver_bringup/runs
-RUN_DIR="$RUNS/ifac_slow_five_laps_$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_DIR="$RUNS/ifac_${PROFILE}_five_laps_$(date -u +%Y%m%dT%H%M%SZ)"
 echo "Run directory: $RUN_DIR"
-if bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh \
-     --laps 5 --run-duration-sec 360 --record-dir "$RUN_DIR" \
-     --result-json "$RUN_DIR/result.json" \
-     --source-revision "${ROBORACER_MAIN_REV:-}" --pf-revision "${ROBORACER_PF_REV:-}" \
-     --source-state "${ROBORACER_SOURCE_STATE:-unknown}" &&
-   ros2 run oudtra_driver_bringup analyze_localization_run.py "$RUN_DIR"; then
-  INDEX_TMP="$RUNS/IFAC_SLOW_BASELINE.md.$$"
-  printf '# Latest completed slow IFAC baseline\n\n[Open the run report](%s/report.md) · [Lap verification and shutdown](%s/smoke_result.json)\n' \
-    "${RUN_DIR##*/}" "${RUN_DIR##*/}" > "$INDEX_TMP"
-  mv "$INDEX_TMP" "$RUNS/IFAC_SLOW_BASELINE.md"
-fi
+bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh "$PROFILE" \
+  --laps 5 --run-duration-sec 360 --record-dir "$RUN_DIR" \
+  --result-json "$RUN_DIR/result.json" \
+  --source-revision "${ROBORACER_MAIN_REV:-}" --pf-revision "${ROBORACER_PF_REV:-}" \
+  --source-state "${ROBORACER_SOURCE_STATE:-unknown}"
+ros2 run oudtra_driver_bringup analyze_localization_run.py "$RUN_DIR"
 ```
 
 The runner captures the selected configuration and asset hashes. Set
@@ -192,14 +199,15 @@ The observer rejects large projection jumps, gaps in truth, poses more than
 the 360 s evaluation deadline before lap five fails the run. Each validated
 lap prints to the terminal. Ctrl-C aborts and finalizes the partial recording.
 
-On the host, open **`oudtra_driver_bringup/runs/IFAC_SLOW_BASELINE.md`** from the
-file tree. Its links lead to the latest successful report and lap evidence. Each
+On the host, open the timestamped directory under `oudtra_driver_bringup/runs/`
+and select `report.md` for plots and measurements. The local
+`IFAC_SPEED_BENCHMARKS.md` index links to the three speed comparison runs, and
+`IFAC_SLOW_BASELINE.md` links to the original slow reference. Each
 dated run keeps `report.md`, `metrics.json`, `plots/`, `rosbag/`,
 `smoke_result.json`, `metadata.yaml`, `config/` and `logs/`. For a failed run,
 open its printed directory and inspect `smoke_result.json` and `logs/`. If
-the bag has a complete evaluation interval, run the same analyzer command to
-inspect the partial run. The latest-success index updates only after the
-runner and analyzer pass.
+the bag has an evaluation interval, the analyzer can report that partial run.
+Check the lap result separately from the analyzer status.
 
 ## 5. Onboard stack and passive measurement
 

@@ -27,6 +27,7 @@ not authorization to choose the next project objective.
   - [2026-11-15 — offline control-transition review and readable reports](#2026-11-15--offline-control-transition-review-and-readable-reports)
   - [2026-11-20 — AI-assisted workflow and low-speed localization integration milestone](#2026-11-20--ai-assisted-workflow-and-low-speed-localization-integration-milestone)
   - [2026-11-23 — recorded slow IFAC five-lap baseline](#2026-11-23--recorded-slow-ifac-five-lap-baseline)
+  - [2026-12-07 — moderate and high IFAC five-lap benchmarks](#2026-12-07--moderate-and-high-ifac-five-lap-benchmarks)
 - [3. Engineering decisions and implementation rationale](#3-engineering-decisions-and-implementation-rationale)
 - [4. Open issues and validation gaps](#4-open-issues-and-validation-gaps)
 
@@ -114,7 +115,7 @@ capability or authorization to implement a new workflow in this publication task
 | --- | --- |
 | Foxy / localization-ready Rocker environment | Implemented host-source/mount conventions inspected; past container builds/runtime checks **Reported**, not rerun. |
 | Normal and PF Gym bridges | Explicit config selection and shared simulator-truth diagnostic contract **Verified in source/tests**; past message-flow checks **Reported**. |
-| IFAC geometry / V2 PnC | Stored IFAC validation hashes/flags corroborate assets; bounded closed-loop bags corroborate historical **Simulation/runtime validation**. Five-lap performance is **Reported**; full recovery coverage and hardware results **Unknown**. |
+| IFAC geometry / V2 PnC | **Simulation/runtime validated** on clean IFAC: five laps each at slow, moderate and high command profiles. Full recovery coverage and higher-speed hardware behavior remain **Unknown**. |
 | Offline raceline workbench | **Build/test, offline fixture and IFAC handoff simulation validated:** shared gates and unchanged IFAC CSV, fresh sessions/reopen, three-step GUI, explicit export/manifest/resolver. Tempo still fails production validation after 16 trials; experimental export is not track acceptance. Subsequent recorded low-speed simulation passed from row 270, not the failed first-row start. Tk construction/event loop tested; operator/manual interaction not human-validated. |
 | PF initialization / closed-loop integration | Readiness, one-shot pose and health gating implemented; historical short IFAC motion corroborated. No reset acknowledgement or accuracy guarantee. |
 | Recording / shared offline scorecard | Simulation and synthetic no-GT artifacts inspected; regression success **Reported**. Synthetic onboard fixtures are not hardware results or sim/onboard equivalence. |
@@ -474,6 +475,17 @@ drops. This establishes a bounded slow IFAC baseline in simulation.
 
 See the [baseline commands and local report index](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-slow-ifac-pf-baseline).
 The standardized onboard acquisition and comparison requirement remains open.
+
+### 2026-12-07 — moderate and high IFAC five-lap benchmarks
+
+**Simulation/runtime validated** from `a65645a` plus the named speed profiles.
+With the same IFAC map, optimized raceline and other PF/PnC settings, the
+0.5–3.0 and 0.5–4.5 m/s command profiles each completed five recorded headless
+laps in 125.04 s and 83.71 s, respectively. Live parameters confirmed the requested
+ranges and lower-safety caps. Both profiles also reached motion in persistent
+RViz mode and shut down cleanly on Ctrl-C. These are individual runs on the
+clean simulation fixture. The [operator guide](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-ifac-pf-speed-benchmarks)
+provides commands and the local scorecard location.
 
 ## 3. Engineering decisions and implementation rationale
 

@@ -56,8 +56,9 @@ and comparison commands.
 
 ### 2.1 Reproduction
 
-The [slow IFAC baseline](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-slow-ifac-pf-baseline)
-uses one asset/speed selection for the recorded five-lap and persistent RViz
+The [IFAC speed benchmarks](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-slow-ifac-pf-baseline)
+share the clean track, optimized raceline and PF/PnC configuration. The same
+named speed profile can be selected in recorded five-lap and persistent RViz
 modes. In lap mode, the observer projects simulator truth onto the selected
 directed, closed raceline and unwraps signed progress across its seam. The
 first evaluation pose defines the start station. Each additional full route

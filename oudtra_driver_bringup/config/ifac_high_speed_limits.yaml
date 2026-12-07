@@ -1,0 +1,9 @@
+# Opt-in IFAC simulation benchmark speed limits.
+# Safety interventions and curvature-based speed limits remain active.
+/**:
+  ros__parameters:
+    command_speed_min_mps: 0.5
+    command_speed_max_mps: 4.5
+lower_safety_controller:
+  ros__parameters:
+    absolute_speed_limit_mps: 4.5
