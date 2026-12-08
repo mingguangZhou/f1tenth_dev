@@ -39,11 +39,13 @@ ROS distribution:
 Follow [Engineering workflow](docs/ENGINEERING_WORKFLOW.md), scaled to the task.
 
 The human engineer owns project objectives, direction, priorities, development
-sequence, scope, and approval of major design choices. Codex investigates, proposes,
-plans and executes the authorized task, validates outcomes, and records evidence.
-Minor implementation details within scope may be resolved independently; major
-choices outside the task require human direction. Task-level planning does not
-authorize the next project objective.
+sequence, scope, and approval of major design choices. Once a task is authorized,
+Codex independently carries it through implementation, experimentation, debugging,
+validation, documentation, and reporting until the objective is met or a genuine
+blocker prevents further progress. Proceed with routine in-scope edits, tests,
+and technical choices without intermediate approval. Ask for human direction
+when a significant scope change or a major design choice outside the authorization
+is needed. Stop at the assigned objective.
 
 Before meaningful development, read the relevant [Project record](docs/PROJECT_RECORD.md)
 and permanent technical documents, confirm the human-defined task objective, and
@@ -118,17 +120,21 @@ Do not perform the following without explicit user approval:
 * modification of Git history
 * changes to host system configuration
 
-Normal source edits, targeted builds, tests, and read-only inspection should remain scoped to the task being performed.
+Existing Docker, host-system, hardware, and safety restrictions apply.
+Task authorization remains subject to mandatory sandbox and tool permissions.
 
 ## Git policy
 
-Do not commit or push changes unless explicitly requested.
+Use read-only Git inspection as needed. Leave completed changes in the working
+tree for review. Commits, pushes, merges, rebases, resets, branch switches,
+history changes, and destructive Git operations require explicit authorization.
 
 Before presenting work as complete, report:
 
 * files changed;
 * relevant build/test results;
 * remaining warnings or failures;
+* deliverable locations;
 * current Git status.
 
 Do not modify unrelated files merely to obtain a clean working tree.

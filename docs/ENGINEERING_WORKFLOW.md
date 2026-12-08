@@ -34,6 +34,14 @@ owns maintained commands.
 
 ## 2. Standard workflow
 
+Carry an authorized task through this workflow without pausing for routine
+approvals. Within scope, create, revise, or remove task-related files and
+deliverables, run builds and experiments, and iterate on failures with targeted
+retests. Preserve unrelated work and avoid destructive changes to existing
+deliverables. Keep working while an authorized step can resolve the issue or
+advance validation. Follow the [approval boundaries](../AGENTS.md#safety-and-approval-boundaries)
+and [Git policy](../AGENTS.md#git-policy).
+
 1. **Inspect.** Read applicable instructions, check branch/HEAD and working-tree
    state, and trace the relevant implementation, configuration, consumers, and
    existing tests. Preserve unrelated work.
@@ -60,8 +68,9 @@ owns maintained commands.
 8. **Document expected behavior.** Update the permanent home for changed usage or
    contracts, including defaults and important limits. Avoid duplicating content.
 9. **Report limitations.** Summarize outcome, files changed, exact validation and
-   results, remaining issues, and Git state. Separate verified behavior from
-   assumptions. Triage temporary validation artifacts using the rule below.
+   results, remaining issues, deliverable locations, and Git state. Separate
+   verified behavior from assumptions. Triage temporary validation artifacts
+   using the rule below.
    Do not mark an unmet objective complete or commit/push without
    explicit authorization.
 
@@ -313,8 +322,9 @@ does not grant approval. This step supports human-owned activity, not an AI-gene
 
 ## 8. Completion
 
-The objective is met within its non-goals; the diff is focused and reviewed; relevant
-validation supports the stated outcome; changed contracts or usage are documented;
-and limitations plus final Git state are disclosed. An unresolved validation blocker
-must be reported as such. A report or successful build alone does not prove runtime
-correctness, and completion does not require a commit.
+Finish when the authorized objective is met or a genuine blocker prevents
+further progress. Review the diff, validate the outcome, and document changed
+contracts or usage. Report remaining limitations, deliverable locations, and
+final Git state. For a blocker, state what remains and which evidence supports
+the diagnosis. Use runtime evidence for runtime claims. Leave changes for
+review and wait for human direction before starting a new objective.
