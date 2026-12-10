@@ -57,6 +57,7 @@ commands. [Environment](DEVELOPMENT_ENVIRONMENT.md) owns host/container facts,
 - [10. Compare two analyzed runs](#10-compare-two-analyzed-runs)
   - [Matched reference-section review](#matched-reference-section-review)
 - [11. Offline raceline workbench](#11-offline-raceline-workbench)
+  - [IFAC boundary deformation](#ifac-boundary-deformation)
   - [Open GUI and generate](#open-gui-and-generate)
   - [Reopen a session](#reopen-a-session)
   - [Headless generation and explicit export](#headless-generation-and-explicit-export)
@@ -1001,6 +1002,54 @@ Use `PYTHONDONTWRITEBYTECODE=1` to avoid modifying retained tracked bytecode.
 GUI usability still needs human operator review; display-free operation uses
 `--headless` and saved previews.
 
+
+### IFAC boundary deformation
+
+Inside the running Rocker container with a display, open the original IFAC
+map and reference paths:
+
+```bash
+cd /sim_ws/src/centerline_tools
+python3 boundary_deformation_workbench.py --original-map ../f1tenth_gym_ros/maps/ifac_roboracer.yaml
+```
+
+1. Zoom with the wheel and pan with the Matplotlib toolbar. Turn pan off
+   before placing points.
+2. Click A, B and then P on the same purple wall. P must lie inside the
+   highlighted shorter arc. Drag the handles, type wall stations, or use the
+   **P along arc** slider (0% at A, 100% at B). The offset slider runs from
+   0 to 0.30 m. Both sliders update their numeric fields and respond to typing
+   in those fields. The wall outline moves during a drag. Release the slider
+   to update the occupancy preview and validate the edit. Choose **inward**
+   to narrow the corridor or **outward** to widen it. For typed settings
+   and direction changes, click **Apply numeric settings**.
+   The existing validation still requires P inside the arc and an offset of
+   at least one map pixel.
+3. Click **Add deformation** to place another A/B/P section. Click a numbered
+   marker on the map or use **Previous / Next** to revisit an edit.
+   **Remove deformation** removes the selected edit, and **Undo edit or click**
+   restores it. Leave a gap between sections.
+4. When validation passes, click **Export validated map**. The terminal prints
+   the path to `session.yaml`. Open the matching folder on the host under
+   `centerline_tools/centerline_output/deformations/` for the PNG/YAML pair,
+   the before/after `preview.png`, and the session. Close the window to stop.
+
+To edit an exported map, set `MAP` to its `deformed_map.yaml` path inside the
+container. Keep `deformed_map.png` and `session.yaml` beside it. The editor
+reopens the first deformation and restores the others for selection. Exporting
+again creates a new folder. Use `--regenerate` to write the bundle headlessly.
+
+```bash
+python3 boundary_deformation_workbench.py --deformed-map "$MAP"
+python3 boundary_deformation_workbench.py --deformed-map "$MAP" \
+  --regenerate "${MAP%/deformed_map.yaml}_reproduced"
+```
+
+`--open-session "$SESSION"` also works with a saved `session.yaml`. Original
+source paths and hashes must still match. A standalone PNG/YAML cannot restore
+editable A/B/P sections. Keep the bundle together for future integration work.
+
+[Geometry and validation limits](../centerline_tools/README.md#18-ifac-boundary-deformation-contract).
 
 ## 12. Tempo Coffee experimental PF/PnC and low-speed comparison
 

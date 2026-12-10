@@ -28,6 +28,7 @@ not authorization to choose the next project objective.
   - [2026-11-20 — AI-assisted workflow and low-speed localization integration milestone](#2026-11-20--ai-assisted-workflow-and-low-speed-localization-integration-milestone)
   - [2026-11-23 — recorded slow IFAC five-lap baseline](#2026-11-23--recorded-slow-ifac-five-lap-baseline)
   - [2026-12-07 — moderate and high IFAC five-lap benchmarks](#2026-12-07--moderate-and-high-ifac-five-lap-benchmarks)
+  - [2026-12-09 — offline IFAC boundary deformation](#2026-12-09--offline-ifac-boundary-deformation)
 - [3. Engineering decisions and implementation rationale](#3-engineering-decisions-and-implementation-rationale)
 - [4. Open issues and validation gaps](#4-open-issues-and-validation-gaps)
 
@@ -486,6 +487,21 @@ ranges and lower-safety caps. Both profiles also reached motion in persistent
 RViz mode and shut down cleanly on Ctrl-C. These are individual runs on the
 clean simulation fixture. The [operator guide](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#4-ifac-pf-speed-benchmarks)
 provides commands and the local scorecard location.
+
+### 2026-12-09 — offline IFAC boundary deformation
+
+**Offline validation and GUI smoke:** from `e58f73a` plus the workbench, the
+editor deformed the original IFAC corridor locally and preserved the original
+map and reference assets. The Tk/Rocker check selected and dragged an outer-wall
+edit before exporting. Reopening its saved session reproduced all four bundle
+files byte for byte. This validates map generation and geometric clearance.
+Driving and localization on modified maps were outside the experiment.
+See the [workbench commands](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#ifac-boundary-deformation).
+
+**2026-12-10 offline follow-up:** the workbench can select, edit, and export
+multiple separated sections. A two-wall IFAC bundle passed combined topology
+and clearance checks. The new map-selection command reopened both that bundle
+and the preserved version 1 export. Closed-loop use remains untested.
 
 ## 3. Engineering decisions and implementation rationale
 

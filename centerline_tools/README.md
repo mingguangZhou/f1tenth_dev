@@ -45,6 +45,8 @@ legacy preview/export filenames alone do not establish production acceptance.
 - [15. Useful checks](#15-useful-checks)
 - [16. CSV format consumed by ROS publisher](#16-csv-format-consumed-by-ros-publisher)
 - [17. Notes](#17-notes)
+- [18. IFAC boundary deformation contract](#18-ifac-boundary-deformation-contract)
+
 <!-- table-of-contents:end -->
 
 ## 2. Workbench contract
@@ -636,3 +638,35 @@ The publisher accepts missing geometry columns, but it recomputes `yaw`, `curvat
 - Transient-local QoS is used so RViz can still receive markers if it starts after the publisher.
 - If the loop is not closed within the configured tolerance, the node can append the first point to the end automatically.
 - The default marker display is intentionally simple: line + start marker + direction arrows.
+
+
+## 18. IFAC boundary deformation contract
+
+[Open, edit, export, and reopen an IFAC session](../docs/ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#ifac-boundary-deformation).
+
+The editor traces the raceline-connected free-space corridor from the original
+axis-aligned trinary IFAC map. It places stable arc-length stations on the outer
+wall and inner island, simplifying pixel spurs within 0.75 pixels. A and B select
+the shorter arc, including across the station seam. P is inside the arc and the
+offset is applied along locally averaged inward normals with a two-sided
+quintic taper. The preview overlays the original and deformed walls. Cyan
+marks newly free cells, red marks newly occupied cells.
+
+Export checks wall intersections and map bounds, connected corridor and hole
+count, a peak occupancy transition within two pixels (0.05 m on IFAC), and a
+conservative 0.25 m clearance from both densely sampled reference lines to
+non-free space. Raster cleanup is confined to thin fragments within two pixels
+of the changed cells. Original pixel values are retained outside the edited
+region. Export preserves map resolution, origin, dimensions and thresholds.
+
+Version 2 saves an ordered list of deformations, each with a stable ID, wall,
+A/P/B stations and world coordinates, direction and offset. All edits use the
+same source geometry. Sections with overlapping station intervals or touching
+swept strips are rejected. The merged raster is checked again for corridor
+topology, reference clearance and each peak displacement. Export includes
+source and output hashes and combined validation evidence.
+
+Open the exported map YAML or session YAML with its sibling files to restore
+the edits. Version 1 bundles are accepted when the original sources and stored
+map still match. Clearance is an offline geometry check. Driving, localization,
+and vehicle-envelope behavior require separate validation.

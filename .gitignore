@@ -27,3 +27,6 @@
 
 # Local detailed engineering handoffs; permanent outcomes belong in docs/
 /temporary_reports/
+
+# Local IFAC boundary deformation sessions
+/centerline_tools/centerline_output/deformations/
