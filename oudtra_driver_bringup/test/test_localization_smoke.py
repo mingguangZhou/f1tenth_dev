@@ -227,3 +227,60 @@ def test_lap_observer_rejects_unverified_progress(tmp_path, xy, stamp, reason):
     with pytest.raises(RuntimeError, match=reason):
         observer.update(xy, stamp)
     assert not observer.events
+
+
+def test_deformation_session_changes_only_verified_gym_map(tmp_path, monkeypatch):
+    centerline = ROOT.parent / 'centerline_tools'
+    monkeypatch.syspath_prepend(str(centerline))
+    from boundary_deformation_workbench import IFAC, ORIGINAL_MAP, Deformation, TrackMap, save_preview
+    from centerline_tools.boundary_deformation import export_session
+
+    reference = IFAC / 'raceline_points_optimized.csv'
+    base = tmp_path / 'sim_ifac_roboracer.yaml'
+    parameters = {'map_path': str(ORIGINAL_MAP.with_suffix('')), 'map_img_ext': '.png',
+                  'sx': 1., 'sy': 2., 'stheta': .5}
+    base.write_text(yaml.safe_dump({'bridge': {'ros__parameters': parameters}}))
+    localize = tmp_path / 'localize.yaml'
+    localize.write_text('{}')
+    track_map = TrackMap(ORIGINAL_MAP, IFAC / 'centerline_points_smooth.csv', reference)
+    edits = (Deformation('first', 'outer', 15.5, 16., 16.5, 'inward', .10),
+             Deformation('second', 'inner', 27., 28., 29., 'outward', .15))
+    session = export_session(track_map, edits, tmp_path / 'export', save_preview)
+
+    def inputs():
+        return SMOKE.validate_track_inputs('ifac_roboracer', base, ORIGINAL_MAP, reference,
+                                           'csv', localize)
+
+    track = inputs()
+    effective = SMOKE.select_deformed_gym_map(track, session, tmp_path)
+    assert track['deformation']['ids'] == ['first', 'second']
+    assert track['assets']['pf_map_yaml']['path'] == str(ORIGINAL_MAP)
+    assert track['assets']['simulator_map_image']['sha256'] != track['assets']['pf_map_image']['sha256']
+    resolved = yaml.safe_load(effective.read_text())['bridge']['ros__parameters']
+    assert resolved == dict(parameters, map_path=str(session.with_name('deformed_map')))
+    with pytest.raises(ValueError, match='different maps'):
+        SMOKE.validate_track_inputs('ifac_roboracer', effective, ORIGINAL_MAP, reference,
+                                    'csv', localize)
+
+    wrong_track = inputs()
+    wrong_track['assets']['raceline_csv']['sha256'] = 'another-raceline'
+    with pytest.raises(ValueError, match='raceline does not match'):
+        SMOKE.select_deformed_gym_map(wrong_track, session, tmp_path)
+    map_image = session.with_name('deformed_map.png')
+    original_image = map_image.read_bytes()
+    map_image.write_bytes(ORIGINAL_MAP.with_suffix('.png').read_bytes())
+    with pytest.raises(ValueError, match='has changed'):
+        SMOKE.select_deformed_gym_map(inputs(), session, tmp_path)
+    map_image.write_bytes(original_image)
+    map_yaml = session.with_name('deformed_map.yaml')
+    changed = yaml.safe_load(map_yaml.read_text())
+    changed['resolution'] *= 2
+    map_yaml.write_text(yaml.safe_dump(changed))
+    with pytest.raises(ValueError, match='has changed'):
+        SMOKE.select_deformed_gym_map(inputs(), session, tmp_path)
+    # A rewritten manifest hash must not bypass geometry validation.
+    raw = yaml.safe_load(session.read_text())
+    raw['outputs'][map_yaml.name] = SMOKE._sha256(map_yaml)
+    session.write_text(yaml.safe_dump(raw))
+    with pytest.raises(ValueError, match='preserve original geometry'):
+        SMOKE.select_deformed_gym_map(inputs(), session, tmp_path)

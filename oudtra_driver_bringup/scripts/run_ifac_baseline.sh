@@ -14,8 +14,8 @@ case "$profile" in
   *) speed_profile="$config/ifac_${profile}_speed_limits.yaml" ;;
 esac
 
-if (( $# == 0 )); then
-  set -- --interactive
+if (( $# == 0 )) || { (( $# == 2 )) && [[ "$1" == --deformation-session ]]; }; then
+  set -- --interactive "$@"
 fi
 
 exec ros2 run oudtra_driver_bringup run_localization_smoke.py \

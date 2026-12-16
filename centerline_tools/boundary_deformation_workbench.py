@@ -467,6 +467,8 @@ def main():
     source.add_argument('--original-map', type=Path, help='Start a new session from the original IFAC YAML')
     source.add_argument('--deformed-map', type=Path, help='Edit an exported deformed_map.yaml and its sibling session')
     source.add_argument('--open-session', type=Path, help='Reopen an exported session.yaml')
+    source.add_argument('--generate-ifac-example', type=Path, metavar='NEW_DIRECTORY',
+                        help='Export the fixed 1 m IFAC experiment without opening a window')
     parser.add_argument('--regenerate', type=Path, metavar='NEW_DIRECTORY',
                         help='Revalidate and export a saved session without a window')
     args = parser.parse_args()
@@ -485,6 +487,10 @@ def main():
                 raise ValueError(f'This editor uses the original IFAC map at {ORIGINAL_MAP}. Use --deformed-map for an export.')
             track = TrackMap(original, IFAC / 'centerline_points_smooth.csv', IFAC / 'raceline_points_optimized.csv')
             edits = ()
+        if args.generate_ifac_example:
+            edits = (Deformation('ifac_outer_inward_1m_v1', 'outer', 15.5, 16., 16.5, 'inward', .10),)
+            print(export_session(track, edits, args.generate_ifac_example, save_preview))
+            return
         if args.regenerate:
             print(export_session(track, edits, args.regenerate, save_preview))
         else:

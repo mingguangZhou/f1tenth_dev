@@ -151,10 +151,24 @@ maintained runner always supplies it explicitly and records all launch arguments
 
 Before launch, the runner parses every selected input, verifies the map image named
 by each YAML, compares simulator/PF map metadata and image hashes, and validates
-finite raceline `x`/`y` geometry. A mismatch fails before ROS processes start.
+finite raceline `x`/`y` geometry. A mismatch in the base inputs fails before ROS processes start.
 Recorded metadata preserves paths and SHA-256 hashes for the simulator config,
 both map descriptions/images, raceline, PF config and evaluation overlay. IFAC is
 the current validated fixture; it is not a semantic requirement of the runner.
+
+The IFAC `--deformation-session` option starts from the same verified clean map
+pair. It reopens and regenerates the workbench session, verifies source and
+output hashes, and checks that map geometry and occupancy settings match.
+Only the effective Gym map path and image extension change. PF keeps the
+original map, and PnC keeps the original raceline. The runner reads back
+Gym/PF map selection, preserves the session and both map pairs, and gives
+the deformation its own comparison identity. The optional regional plot
+reuses the existing PF/GT alignment and filters by GT position within 1.5 m
+of a deformation peak. Regional command plots place source-stamped final
+`/drive` commands on the reference using time-aligned GT and continuous
+projection. Each panel shows commands within ±1.5 m of one projected wall
+peak, with all observed passes shown and unsupported projections excluded.
+See the [operator commands](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#clean-versus-deformed-ifac).
 
 ```mermaid
 flowchart TD

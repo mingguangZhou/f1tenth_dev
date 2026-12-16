@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 from pathlib import Path
 import sqlite3
@@ -483,10 +484,12 @@ def reference_errors(vehicle, reference, return_tangents=False):
     return result + (np.asarray(reference_yaw),) if return_tangents else result
 
 
-def held(samples, t, gap):
+def held(samples, t, gap, timestamps=None):
     if samples is None or not len(samples):
         return None
-    index = np.searchsorted([row[0] for row in samples], t, side='right')-1
+    if timestamps is None:
+        timestamps = [row[0] for row in samples]
+    index = np.searchsorted(timestamps, t, side='right')-1
     return samples[index] if index >= 0 and t-samples[index][0] <= gap else None
 
 
@@ -494,15 +497,17 @@ def stall_episodes(command, state, authority, safety, duration, settings, active
     """Piecewise-constant evidence; explicitly stop holding stale observations."""
     gap = settings['max_increment_gap_sec']
     boundaries = {0., duration}
-    for samples in (command, state, authority, safety):
-        for row in samples:
-            for t in (row[0], row[0]+gap):
+    evidence = [(samples, np.asarray([row[0] for row in samples]))
+                for samples in (command, state, authority, safety)]
+    for _, timestamps in evidence:
+        for stamp in timestamps:
+            for t in (stamp, stamp+gap):
                 if 0 < t < duration:
                     boundaries.add(float(t))
     episodes, start, known = [], None, 0.
     times = sorted(boundaries)
     for a, b in zip(times, times[1:]):
-        values = [held(s, (a+b)/2, gap) for s in (command, state, authority, safety)]
+        values = [held(samples, (a+b)/2, gap, timestamps) for samples, timestamps in evidence]
         valid = all(v is not None for v in values)
         if valid:
             known += b-a
@@ -967,6 +972,9 @@ def report_context(metadata, metrics):
         purpose = ('A bounded localization-in-the-loop simulation run exercised the Gym simulator, '
                    'particle-filter localization, and the existing autonomous full stack in closed loop. '
                    'Simulator ground truth was recorded only as evaluation evidence.')
+        if metadata.get('track', {}).get('deformation'):
+            purpose += (' Gym used the verified deformed IFAC map. PF retained the original map '
+                        'and planning retained the original optimized raceline.')
     else:
         purpose = (metadata.get('description') or
                    'A preserved onboard-style run was analyzed without assuming simulator ground truth.')
@@ -1270,6 +1278,11 @@ def write_outputs(root, metrics, metadata, selected, aligned, valid, track, refe
         '- [{}](#{})\n'.format(h, re.sub(r'[^\w\- ]', '', h.lower()).replace(' ', '-'))
         for h in re.findall(r'^## (.+)$', report, flags=re.M)) + '\n'
     report = report.replace('## 2. What this run tested', contents + '## 2. What this run tested', 1)
+    repo = next((p.parent.parent for p in root.parents
+                 if p.name == 'runs' and p.parent.name == 'oudtra_driver_bringup'), None)
+    if repo is not None:
+        report = report.replace('(../../../docs/', '(' + os.path.relpath(repo / 'docs', root) + '/')
+        report = report.replace('(../../scripts/', '(' + os.path.relpath(repo / 'oudtra_driver_bringup/scripts', root) + '/')
     (root / 'metrics.json').write_text(json.dumps(metrics, indent=2, sort_keys=True, allow_nan=False)+'\n')
     (root / 'report.md').write_text(report)
     if (public is not None and len(public) and reference is not None and len(reference) >= 4

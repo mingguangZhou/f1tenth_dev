@@ -43,6 +43,7 @@ commands. [Environment](DEVELOPMENT_ENVIRONMENT.md) owns host/container facts,
 - [4. IFAC PF speed benchmarks](#4-ifac-pf-speed-benchmarks)
   - [Persistent RViz baseline](#persistent-rviz-baseline)
   - [Recorded five-lap baseline](#recorded-five-lap-baseline)
+  - [Clean versus deformed IFAC](#clean-versus-deformed-ifac)
 - [5. Onboard stack and passive measurement](#5-onboard-stack-and-passive-measurement)
   - [B1. Terminal 1 — established vehicle bringup](#b1-terminal-1--established-vehicle-bringup)
   - [B2. Terminal 2 — explicitly selected Tempo PF and RViz](#b2-terminal-2--explicitly-selected-tempo-pf-and-rviz)
@@ -209,6 +210,80 @@ dated run keeps `report.md`, `metrics.json`, `plots/`, `rosbag/`,
 open its printed directory and inspect `smoke_result.json` and `logs/`. If
 the bag has an evaluation interval, the analyzer can report that partial run.
 Check the lap result separately from the analyzer status.
+
+### Clean versus deformed IFAC
+
+Run inside the built and sourced Rocker workspace. Generate the fixed reference
+scenario once. The command creates a new directory and refuses to overwrite an
+existing export. Leave all files in the bundle together.
+
+```bash
+cd /sim_ws
+source /opt/ros/foxy/setup.bash
+source install/local_setup.bash
+SCENARIO=/sim_ws/src/centerline_tools/centerline_output/deformations/ifac_outer_inward_1m
+python3 src/centerline_tools/boundary_deformation_workbench.py --generate-ifac-example "$SCENARIO"
+```
+
+Reopen the example or substitute your own exported `session.yaml`.
+
+```bash
+python3 src/centerline_tools/boundary_deformation_workbench.py \
+  --open-session "$SCENARIO/session.yaml"
+```
+
+Start an interactive run using one of these commands. Stop with Ctrl-C before
+starting another run. RViz's occupancy display comes from PF's original map.
+The Gym-generated scan reflects the actual simulated wall. Open the scenario's
+`preview.png` to see the deformation directly.
+
+```bash
+bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh slow --interactive
+bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh slow --interactive \
+  --deformation-session "$SCENARIO/session.yaml"
+```
+
+The recorded pair uses the same selected profile, configured start, raceline,
+five-lap goal and timeout. The simulator uses the specified deformation only
+for the second run. Keep both output folders, including partial results. The
+comparator expects the clean run first and the deformed run second.
+
+```bash
+PROFILE=slow  # or moderate or high
+# Optional: select your own workbench export.
+# SCENARIO=/sim_ws/src/centerline_tools/centerline_output/deformations/ifac_20261213T204005273040Z
+RUNS=/sim_ws/src/oudtra_driver_bringup/runs
+PAIR="$RUNS/ifac_deformation_${PROFILE}_$(date -u +%Y%m%dT%H%M%SZ)"
+
+run_ifac_trial() {
+  local output=$1
+  shift
+  bash src/oudtra_driver_bringup/scripts/run_ifac_baseline.sh "$PROFILE" \
+    --laps 5 --run-duration-sec 360 --record-dir "$output" \
+    --result-json "$output/result.json" \
+    --source-revision "${ROBORACER_MAIN_REV:-}" --pf-revision "${ROBORACER_PF_REV:-}" \
+    --source-state "${ROBORACER_SOURCE_STATE:-unknown}" "$@"
+  ros2 run oudtra_driver_bringup analyze_localization_run.py "$output"
+}
+run_ifac_trial "${PAIR}_clean"
+run_ifac_trial "${PAIR}_deformed" --deformation-session "$SCENARIO/session.yaml"
+ros2 run oudtra_driver_bringup compare_localization_runs.py "${PAIR}_clean" "${PAIR}_deformed" \
+  --output-dir "${PAIR}_comparison" --deformation-region
+```
+
+In the host file tree, open `oudtra_driver_bringup/runs/IFAC_DEFORMATION_COMPARISON.md`
+for the one-section example or
+`oudtra_driver_bringup/runs/ifac_manual_four_sections_20261213T204005Z/INDEX.md`
+for the manual four-section experiment at all three speeds. Future runs have their own `report.md`, plots,
+`smoke_result.json`, bag and captured configuration. The comparison has a
+regional localization plot and a steering/speed-command figure per edit.
+Command plots use time-aligned GT to locate final `/drive` demand on the
+reference raceline. The horizontal axis is signed distance from the projected
+wall peak, with a window of 1.5 m either side. Five-lap bags can take several minutes
+to analyze offline. Check lap completion in each runner
+result even when analysis succeeds. Different map identities suppress formal
+deltas. A partial run can inform debugging, but it does not replace a matched
+five-lap benchmark.
 
 ## 5. Onboard stack and passive measurement
 

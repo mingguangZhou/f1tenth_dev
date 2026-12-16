@@ -96,6 +96,41 @@ def validate_track_inputs(scenario_id, sim_config, pf_map_yaml, raceline_csv,
             'sim_parameters': sim_parameters, 'assets': assets}
 
 
+def select_deformed_gym_map(track, session, workspace):
+    """Allow a verified edit of the already-matched original map for Gym only."""
+    from centerline_tools.boundary_deformation import open_session
+
+    session = Path(session).expanduser().resolve()
+    track_map, edits = open_session(session)
+    assets = track['assets']
+    for source, asset in (('map_yaml', 'pf_map_yaml'), ('map_image', 'pf_map_image'),
+                          ('raceline', 'raceline_csv')):
+        if track_map.source[source]['sha256'] != assets[asset]['sha256']:
+            raise ValueError(f'Deformation source {source} does not match the selected track')
+    map_yaml = session.with_name('deformed_map.yaml')
+    image, exported = _map_image(map_yaml)
+    if image != session.with_name('deformed_map.png') or exported != dict(track_map.raw, image=image.name):
+        raise ValueError('Deformation map YAML must preserve original geometry and occupancy settings')
+    base = assets['simulator_config']
+    if (track['scenario_id'] != 'ifac_roboracer' or
+            Path(base['path']).name != 'sim_ifac_roboracer.yaml'):
+        raise ValueError('Deformation sessions are supported on the IFAC benchmark')
+    config = yaml.safe_load(Path(base['path']).read_text())
+    parameters = config['bridge']['ros__parameters']
+    parameters.update(map_path=str(map_yaml.with_suffix('')), map_img_ext=image.suffix)
+    effective = Path(workspace) / 'sim_ifac_deformed.yaml'
+    effective.write_text(yaml.safe_dump(config, sort_keys=False))
+    for label, path in (('simulator_config', effective), ('simulator_map_yaml', map_yaml),
+                        ('simulator_map_image', image), ('deformation_session', session)):
+        assets[label] = {'path': str(path), 'sha256': _sha256(path)}
+    assets['simulator_config_base'] = base
+    track['sim_parameters'] = parameters
+    track['scenario_id'] = 'ifac_roboracer_deformed_' + assets['simulator_map_image']['sha256'][:12]
+    track['deformation'] = {'ids': [edit.id for edit in edits], 'source_map': track_map.source['map_yaml'],
+                            'map_policy': 'deformed_gym_original_pf'}
+    return effective
+
+
 def pf_launch_arguments(localize_config, map_yaml, overlay):
     """Build the explicit PF launch contract for one selected track."""
     return ['localize_config:=' + str(Path(localize_config).expanduser().resolve()),
@@ -235,6 +270,7 @@ def main():
     parser.add_argument('--scenario-id', required=True)
     parser.add_argument('--sim-config', required=True)
     parser.add_argument('--pf-map-yaml', required=True)
+    parser.add_argument('--deformation-session', help='Verified IFAC session.yaml for the Gym map only')
     raceline = parser.add_mutually_exclusive_group(required=True)
     raceline.add_argument('--raceline-csv')
     raceline.add_argument('--selected-raceline', help='Verified curated or workbench selection manifest; map remains explicit')
@@ -291,9 +327,18 @@ def main():
     from std_msgs.msg import Float32MultiArray
     from rcl_interfaces.srv import GetParameters
 
-    track = validate_track_inputs(
-        args.scenario_id, args.sim_config, args.pf_map_yaml, args.raceline_csv,
-        args.raceline_direction, args.localize_config)
+    map_workspace = None
+    sim_config = Path(args.sim_config).resolve()
+    try:
+        # Even with a deformation, first prove the original Gym/PF pair matches.
+        track = validate_track_inputs(
+            args.scenario_id, args.sim_config, args.pf_map_yaml, args.raceline_csv,
+            args.raceline_direction, args.localize_config)
+        if args.deformation_session:
+            map_workspace = tempfile.TemporaryDirectory(prefix='localization_deformation_')
+            sim_config = select_deformed_gym_map(track, args.deformation_session, map_workspace.name)
+    except (ValueError, KeyError, TypeError, OSError, yaml.YAMLError) as error:
+        parser.error(str(error))
     laps = LapObserver(args.raceline_csv, args.raceline_direction) if args.laps else None
     config = track['sim_parameters']
     pose = initial_pose(config, (args.x_offset_m, args.y_offset_m, args.yaw_offset_rad))
@@ -312,7 +357,7 @@ def main():
     if args.record_dir:
         from localization_recording import RunRecording
         share = Path(get_package_share_directory('oudtra_driver_bringup'))
-        configs = {'simulator': args.sim_config, 'evaluation_sim': overlay,
+        configs = {'simulator': sim_config, 'evaluation_sim': overlay,
                    'recording': share / 'config/localization_recording.yaml',
                    'integration': share / 'config/full_stack.yaml',
                    'particle_filter': args.localize_config,
@@ -321,6 +366,9 @@ def main():
                    'map_yaml': track['assets']['simulator_map_yaml']['path'],
                    'map_image': track['assets']['simulator_map_image']['path'],
                    'reference_csv': args.raceline_csv}
+        if args.deformation_session:
+            for name in ('simulator_config_base', 'deformation_session'):
+                configs[name] = track['assets'][name]['path']
         if speed_profile:
             configs['speed_profile'] = speed_profile
             configs['evaluation_sim_base'] = base_overlay
@@ -350,6 +398,10 @@ def main():
               'track': {'scenario_id': track['scenario_id'],
                         'raceline_direction': track['raceline_direction'],
                         'assets': track['assets']}}
+    if args.deformation_session:
+        result['track']['deformation'] = track['deformation']
+        if recording:
+            recording.metadata['track']['deformation'] = track['deformation']
     if selection:
         result['selected_raceline'] = selection
     processes = {}
@@ -488,13 +540,22 @@ def main():
         if recording:
             recording.start()
         launch('sim', 'f1tenth_gym_ros', 'gym_bridge_slam_launch.py',
-               ['config_file:=' + str(Path(args.sim_config).resolve()),
+               ['config_file:=' + str(sim_config),
                 'use_rviz:=' + ('true' if args.with_rviz else 'false')])
         wait('WAIT_SCAN', lambda: fresh('/scan') and fresh('/ego_racecar/odom') and
              fresh('/simulator/agent_status'))
         if node.count_publishers('/scan') != 1 or node.count_publishers('/drive') != 1:
             # This observer owns the sole (zero-only) drive publisher until PnC starts.
             raise RuntimeError('ROS domain is not exclusive; use an unused --ros-domain-id')
+        gym_path, gym_ext = [value.string_value for value in parameters('bridge', ['map_path', 'map_img_ext'])]
+        gym_yaml = Path(gym_path + '.yaml').resolve()
+        gym_image = Path(gym_path + gym_ext).resolve()
+        expected = track['assets']
+        for name, path in (('simulator_map_yaml', gym_yaml), ('simulator_map_image', gym_image)):
+            if str(path) != expected[name]['path'] or _sha256(path) != expected[name]['sha256']:
+                raise RuntimeError('Gym did not load the verified simulator map: ' + str(path))
+        result['runtime_gym_map_yaml'] = str(gym_yaml)
+        result['runtime_gym_map_image_sha256'] = expected['simulator_map_image']['sha256']
         launch('pf', 'particle_filter', 'localize_sim_launch.py',
                pf_launch_arguments(args.localize_config, args.pf_map_yaml, overlay))
         wait('WAIT_PF', lambda: fresh('/pf/pose/odom') and initpub.get_subscription_count() > 0)
@@ -682,6 +743,8 @@ def main():
             Path(args.result_json).write_text(json.dumps(result, indent=2) + '\n')
         if overlay_workspace:
             overlay_workspace.cleanup()
+        if map_workspace:
+            map_workspace.cleanup()
         print(json.dumps(result, indent=2), flush=True)
     return 0 if result['result'] == 'PASS' and result.get('recording_passed', True) else 1
 

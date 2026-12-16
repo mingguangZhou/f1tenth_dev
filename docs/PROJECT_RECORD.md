@@ -29,6 +29,7 @@ not authorization to choose the next project objective.
   - [2026-11-23 — recorded slow IFAC five-lap baseline](#2026-11-23--recorded-slow-ifac-five-lap-baseline)
   - [2026-12-07 — moderate and high IFAC five-lap benchmarks](#2026-12-07--moderate-and-high-ifac-five-lap-benchmarks)
   - [2026-12-09 — offline IFAC boundary deformation](#2026-12-09--offline-ifac-boundary-deformation)
+  - [2026-12-13 — clean and deformed IFAC localization benchmark](#2026-12-13--clean-and-deformed-ifac-localization-benchmark)
 - [3. Engineering decisions and implementation rationale](#3-engineering-decisions-and-implementation-rationale)
 - [4. Open issues and validation gaps](#4-open-issues-and-validation-gaps)
 
@@ -502,6 +503,23 @@ See the [workbench commands](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#ifac-bou
 multiple separated sections. A two-wall IFAC bundle passed combined topology
 and clearance checks. The new map-selection command reopened both that bundle
 and the preserved version 1 export. Closed-loop use remains untested.
+
+### 2026-12-13 — clean and deformed IFAC localization benchmark
+
+**Simulation/runtime validated** from `46bdfed` plus the integration changes.
+A verified workbench session changed only the Gym map. Both slow-profile
+trials retained the original PF map and raceline, verified ground-truth
+isolation and finished five laps with clean shutdown. The outer-wall edit
+covered 1 m with a 0.10 m inward peak. The deformed RViz workflow also reached
+motion and stopped cleanly. One paired run provides descriptive evidence.
+Onboard behavior was outside scope. See the [operator guide and local artifact location](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#clean-versus-deformed-ifac).
+
+The follow-up four-section manual export completed five laps in each of six
+recorded trials, with a fresh clean/deformed pair at each speed profile
+(2.0, 3.0 and 4.5 m/s caps). All six retained the original PF map and isolated
+simulator truth from control. The comparison uses the same localization
+metrics and adds per-edit final steering and speed command figures. One
+pair per speed supports descriptive comparison.
 
 ## 3. Engineering decisions and implementation rationale
 
