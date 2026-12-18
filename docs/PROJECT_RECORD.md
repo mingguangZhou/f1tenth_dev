@@ -30,6 +30,7 @@ not authorization to choose the next project objective.
   - [2026-12-07 — moderate and high IFAC five-lap benchmarks](#2026-12-07--moderate-and-high-ifac-five-lap-benchmarks)
   - [2026-12-09 — offline IFAC boundary deformation](#2026-12-09--offline-ifac-boundary-deformation)
   - [2026-12-13 — clean and deformed IFAC localization benchmark](#2026-12-13--clean-and-deformed-ifac-localization-benchmark)
+  - [2026-12-18 — GT primary-only IFAC feasibility](#2026-12-18--gt-primary-only-ifac-feasibility)
 - [3. Engineering decisions and implementation rationale](#3-engineering-decisions-and-implementation-rationale)
 - [4. Open issues and validation gaps](#4-open-issues-and-validation-gaps)
 
@@ -520,6 +521,15 @@ recorded trials, with a fresh clean/deformed pair at each speed profile
 simulator truth from control. The comparison uses the same localization
 metrics and adds per-edit final steering and speed command figures. One
 pair per speed supports descriptive comparison.
+
+### 2026-12-18 — GT primary-only IFAC feasibility
+
+The [simulation-only GT check](ROBORACER_OPERATIONAL_COMMAND_REFERENCE.md#ifac-gt-primary-only-feasibility-check)
+recorded three laps each on clean and the existing four-edit IFAC geometry at the
+3.0 m/s cap. Both runs had a brief startup wait for the raceline, followed by
+continuous primary raceline tracking with no observed collision or post-start
+stop. Direct follower-to-Gym command ownership was observed. These runs did
+not exercise a rejoin or establish controlled GT/PF equivalence.
 
 ## 3. Engineering decisions and implementation rationale
 

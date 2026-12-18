@@ -19,7 +19,7 @@ to find individual scorecards, plots and recordings.
 
 | What you want to do | Where to start | What you get |
 | --- | --- | --- |
-| **Observe clean IFAC** | [Persistent RViz baseline](#persistent-rviz-baseline) | One terminal with simulator, PF, PnC and RViz. Choose slow, moderate or high. Stop with Ctrl-C. No automatic recording. |
+| **Observe clean IFAC** | [PF with RViz](#persistent-rviz-baseline) or [GT primary-only with RViz](#observe-gt-primary-only-in-rviz) | Choose the PF baseline for the full PnC stack or the GT research profile for the primary controller alone. Both run without recording. |
 | **Record a clean IFAC reference** | [Recorded five-lap baseline](#recorded-five-lap-baseline) | Headless benchmark with the selected speed profile, lap result, bag, scorecard and plots. |
 | **Inspect or compare a deformed IFAC track** | [Create or reopen a session](#ifac-boundary-deformation), then [clean versus deformed IFAC](#clean-versus-deformed-ifac) | Live RViz observation or a recorded pair. Gym uses the deformation and PF keeps the original map. The recorded pair adds regional error and command plots. |
 | **Run the Tempo Coffee experiment in simulation** | [A1 interactive](#13-a1--interactive-tempo-simulation-in-three-terminals) or [A2 timed and recorded](#12-tempo-coffee-experimental-pfpnc-and-low-speed-comparison) | Choose A1 for live observation and A2 for a dataset ready for offline analysis. Both use the experimental Tempo raceline. |
@@ -43,6 +43,9 @@ an integration check before recording laps.
   - [Persistent RViz baseline](#persistent-rviz-baseline)
   - [Recorded five-lap baseline](#recorded-five-lap-baseline)
   - [Clean versus deformed IFAC](#clean-versus-deformed-ifac)
+  - [IFAC GT primary-only feasibility check](#ifac-gt-primary-only-feasibility-check)
+    - [Observe GT primary-only in RViz](#observe-gt-primary-only-in-rviz)
+    - [Run the recorded GT feasibility pair](#run-the-recorded-gt-feasibility-pair)
 - [5. Onboard stack and passive measurement](#5-onboard-stack-and-passive-measurement)
   - [B1. Terminal 1 — established vehicle bringup](#b1-terminal-1--established-vehicle-bringup)
   - [B2. Terminal 2 — explicitly selected Tempo PF and RViz](#b2-terminal-2--explicitly-selected-tempo-pf-and-rviz)
@@ -283,6 +286,56 @@ to analyze offline. Check lap completion in each runner
 result even when analysis succeeds. Different map identities suppress formal
 deltas. A partial run can inform debugging, but it does not replace a matched
 five-lap benchmark.
+
+### IFAC GT primary-only feasibility check
+
+Run this research check inside the built and sourced simulation container.
+It uses the moderate 3.0 m/s-cap profile, Gym truth and the existing primary
+planner and follower. The runner isolates discovery to loopback in ROS domain
+117 and uses a dedicated Gym command topic. External arbitration, reactive
+control and lower safety are absent. Planner yielding and feasibility stops
+remain enabled. This procedure is for simulation.
+
+#### Observe GT primary-only in RViz
+
+From the development host, run this in a terminal attached to the existing
+simulation desktop. The container needs the built Foxy workspace and GUI access.
+
+```bash
+docker exec -it f1tenth_gym_ros_rocker bash -lc '
+  source /opt/ros/foxy/setup.bash &&
+  source /sim_ws/install/local_setup.bash &&
+  cd /sim_ws/src &&
+  python3 oudtra_driver_bringup/scripts/run_ifac_gt_primary.py --sim-only --interactive
+'
+```
+
+Wait for `RViz running`. The car drives on clean IFAC with the moderate
+profile. This mode starts no rosbag and has no lap limit or evaluation timeout.
+Press **Ctrl-C** in that terminal or close RViz to shut down this session.
+A collision or loss of the primary command path also ends the run.
+Diagnostic logs are in the temporary container directory printed at startup.
+
+To observe an existing verified deformation, append
+`--deformation-session /sim_ws/src/centerline_tools/centerline_output/deformations/<session>/session.yaml`
+to the Python command. RViz displays the original planner map in either case.
+For deformed runs, the live scan reflects the actual Gym walls.
+
+#### Run the recorded GT feasibility pair
+
+```bash
+cd /sim_ws/src
+OUT="oudtra_driver_bringup/runs/ifac_gt_primary_$(date -u +%Y%m%dT%H%M%SZ)"
+python3 oudtra_driver_bringup/scripts/run_ifac_gt_primary.py --sim-only --output "${OUT}_clean"
+python3 oudtra_driver_bringup/scripts/run_ifac_gt_primary.py --sim-only --output "${OUT}_deformed" \
+  --deformation-session centerline_tools/centerline_output/deformations/ifac_20261213T204005273040Z/session.yaml
+```
+
+Each arm attempts three laps with a 110 s evaluation deadline. Ctrl-C ends
+the current arm and finalizes its evidence. Open each new directory's
+`result.json` for the terminal outcome, lap events, graph, limits and bag
+counts. The bag retains truth, commands, planner diagnostics, active path,
+scans and TF. Preserve the directory even if the check terminates early.
 
 ## 5. Onboard stack and passive measurement
 
