@@ -14,9 +14,9 @@
      Explain suppressed comparisons versus failed processing in plain language.
      Preserve historical evidence dates when revising a report.
 
-     Write in three layers: (1) quick purpose/outcome/findings/limits, (2) system,
-     evidence flow, mechanism and necessary terms, then (3) exact evidence,
-     validation, provenance and reproduction links. A normal experiment/validation
+     Write in two layers: (1) engineering understanding with purpose, findings,
+     principal figures, verification, limitations and the human decision, then
+     (2) supporting metrics, methods, provenance, tests and reproduction. A normal experiment/validation
      report is usually about 1,000–2,000 words excluding tables/code/captions, but
      correctness and interpretability take priority. -->
 
@@ -35,6 +35,11 @@ evidence limit. Reorder/combine the optional sections below as useful.>
 here or beside the corresponding finding. Use the exact run's report and plot
 section when available. For runs without plots, link to the available result
 or log and state why. Verify the links and anchors.>
+
+<Put principal figures beside their findings. For each, provide an inline
+preview with meaningful alt text, a full-resolution link, and a short caption
+covering what was measured, what it shows, and what limits interpretation.
+Preserve relative paths in the report and review ZIP.>
 
 <!-- table-of-contents:start -->
 **Table of contents**

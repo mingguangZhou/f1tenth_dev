@@ -181,15 +181,13 @@ available, link to the relevant failure summary or log and state the limitation.
 Check the links and anchors before handoff.
 
 Write experiment, validation, debugging, performance, integration, and subsystem
-reports in three reading layers. Combine or omit sections when that reads better.
+reports in two reading layers. Combine or omit sections when that reads better.
 
-1. **Quick engineering understanding:** purpose, outcome, main findings, and the
-   limitations that materially qualify them.
-2. **Engineering mechanics:** the system or workflow exercised, relevant data/control
-   flow, how evidence became results, and only the terminology needed to interpret
-   those results.
-3. **Detailed evidence:** metric tables, exact values, plots, validation evidence,
-   provenance, and links for reproduction or deeper inspection.
+1. **Engineering understanding:** purpose, outcome, main measured findings,
+   principal figures, what was verified, material limits, and any human decision.
+   Include enough mechanism and terminology to interpret the result.
+2. **Supporting technical evidence:** detailed metrics and methods, diagnostics,
+   configuration and provenance, validation, and reproduction references.
 
 Lead with the engineering result: put a compact key-results table and practical
 interpretation before implementation details when measurements are central. Explain
@@ -247,6 +245,13 @@ time plots; keep legends readable at ordinary Markdown preview width and outside
 important data regions. Split crowded multipanel figures into wider figures or
 provide full-size single-quantity defaults; retain overviews as optional links.
 Inspect rendered PNGs for clipping, overlap and misleading gap/transition display.
+Place principal figures next to the findings they support with descriptive
+Markdown alt text, an inline preview and a named full-resolution link. The
+caption should identify the quantity, units, sample or aggregation, main
+observation and any limit affecting interpretation. Review labels and contrast
+at ordinary preview width. Keep the primary report openable locally without
+extracting the ZIP. When including it in the handoff, preserve the relative
+paths to the figures and evidence it links to.
 
 ### Persistent engineering records
 

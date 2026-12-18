@@ -2,36 +2,35 @@
 
 ## 1. How to use this document
 
-**Purpose:** run, record and inspect RoboRacer workflows using exact terminal
-commands. **Start here:** choose A1 or A2, then the human-controlled B and offline C;
-it is an operator handoff, not a development roadmap. Simulation uses the existing
-Foxy `f1tenth_gym_ros_rocker` localization-ready container; onboard uses its own
-Foxy workspace. The human authorizes current experimental Tempo geometry for a
-controlled integration experiment; production validity and normal safety remain unchanged.
+Use this guide to observe a run, record a benchmark, or analyze an existing
+dataset. Start with the workflow below and follow the linked terminal commands.
+The [development environment](DEVELOPMENT_ENVIRONMENT.md) covers the host and
+containers, the [evaluation guide](LOCALIZATION_SIMULATION.md) defines the
+metrics, and the [project record](PROJECT_RECORD.md) records validation status.
 
 ### Current operator workflow
 
-| Activity / readiness | Entry point | Expected output | Boundary |
-| --- | --- | --- | --- |
-| **A1. Tempo interactive simulation — executable** | [Three persistent terminals](#13-a1--interactive-tempo-simulation-in-three-terminals) | Live PF/PnC and RViz; optional raw diagnostic bag | Human readiness/initialization/stop; no automatic evaluation recording |
-| **A2. Tempo timed simulation — executable** | [Existing recorded runner](#12-tempo-coffee-experimental-pfpnc-and-low-speed-comparison) | Bounded smoke, bag, metrics/report/plots | Automatic one-shot initialization/cleanup; experimental path unchanged |
-| **B. Tempo onboard — prepared controlled experiment** | [Four simple terminals](#5-onboard-stack-and-passive-measurement) | Human-controlled run and passive dataset | Assumes code/PF deployed and built; tracked map/raceline included; experimental geometry; physical operation remains human-controlled |
-| **C. Transfer, analysis and comparison — executable when datasets exist** | [B5 transfer](#b5-dataset-transfer-and-offline-analysis), [offline comparison](#10-compare-two-analyzed-runs) | Two scorecards and comparison report/JSON | Prefer A2 for the simulation analysis contract; PF-aligned exploratory section review available; no certified truth-equivalence claim |
+**Review existing IFAC results first.** The clean and deformed five-lap
+comparisons are already recorded. On the development checkout with those
+artifacts, open `temporary_reports/028_ifac_deformation_readable_report.md` in
+VS Code Markdown Preview for the findings and figures. The report and run data
+are local and Git-ignored. Use [Open run deliverables](#9-open-run-deliverables)
+to find individual scorecards, plots and recordings.
 
-**Other workflows:** [container access](#2-open-the-canonical-container) ·
-[perfect-localization reference](#3-perfect-localization-simulator-and-full-stack) ·
-[IFAC speed benchmarks: recorded and RViz](#4-ifac-pf-speed-benchmarks) ·
-[regression checks](#6-essential-regression-checks) ·
-[IFAC smoke](#7-closed-loop-localization-smoke-check) ·
-[IFAC recorded baseline](#8-record-and-analyze-an-evaluation-run) ·
-[deliverable locations](#9-open-run-deliverables) ·
-[raceline workbench](#11-offline-raceline-workbench).
+| What you want to do | Where to start | What you get |
+| --- | --- | --- |
+| **Observe clean IFAC** | [Persistent RViz baseline](#persistent-rviz-baseline) | One terminal with simulator, PF, PnC and RViz. Choose slow, moderate or high. Stop with Ctrl-C. No automatic recording. |
+| **Record a clean IFAC reference** | [Recorded five-lap baseline](#recorded-five-lap-baseline) | Headless benchmark with the selected speed profile, lap result, bag, scorecard and plots. |
+| **Inspect or compare a deformed IFAC track** | [Create or reopen a session](#ifac-boundary-deformation), then [clean versus deformed IFAC](#clean-versus-deformed-ifac) | Live RViz observation or a recorded pair. Gym uses the deformation and PF keeps the original map. The recorded pair adds regional error and command plots. |
+| **Run the Tempo Coffee experiment in simulation** | [A1 interactive](#13-a1--interactive-tempo-simulation-in-three-terminals) or [A2 timed and recorded](#12-tempo-coffee-experimental-pfpnc-and-low-speed-comparison) | Choose A1 for live observation and A2 for a dataset ready for offline analysis. Both use the experimental Tempo raceline. |
+| **Operate or review Tempo onboard** | [B1–B4 onboard bringup and logging](#5-onboard-stack-and-passive-measurement), then [B5 transfer and analysis](#b5-dataset-transfer-and-offline-analysis) and [offline comparison](#10-compare-two-analyzed-runs) | Human-controlled experimental run or review of a preserved bag. Use A2 for comparable simulation evidence. Historical raw bags may lack deployment provenance. |
 
-The automated runner starts its own simulator, PF and PnC; do not combine it with
-manual launch terminals in the same ROS domain. This document owns copyable
-commands. [Environment](DEVELOPMENT_ENVIRONMENT.md) owns host/container facts,
-[evaluation guide](LOCALIZATION_SIMULATION.md) owns evidence/metrics, and
-[project record](PROJECT_RECORD.md) owns demonstrated status and limitations.
+For simulation, start in the [canonical Foxy container](#2-open-the-canonical-container).
+The IFAC launcher and the timed Tempo runner start their own simulator, PF and
+PnC. Stop another stack in the same ROS domain before launching either.
+Use the [regression checks](#6-essential-regression-checks) or
+[short closed-loop smoke](#7-closed-loop-localization-smoke-check) when you need
+an integration check before recording laps.
 
 <!-- table-of-contents:start -->
 **Table of contents**
